@@ -793,10 +793,12 @@ const live = { tile: null, map: null, markers: {}, devices: {}, positions: {}, t
                started: false, fitted: false, lastOk: null, fails: 0, overlay: '' };
 const lq = sel => live.tile.querySelector(sel);
 
+const isRelayUrl = u => /^https:\/\/script\.google(usercontent)?\.com\//i.test(u || '');
 function traccarConfig() {
   if (TRACCAR_PROXY) return { proxy: TRACCAR_PROXY, url: TRACCAR_DEFAULT_URL };
   try {
     const c = JSON.parse(localStorage.getItem(TRACCAR_STORE) || 'null');
+    if (c && c.url && isRelayUrl(c.url)) return { proxy: c.url, url: TRACCAR_DEFAULT_URL, relay: true };
     if (c && c.url && c.token) return c;
   } catch (e) { /* stockage indisponible */ }
   return null;
@@ -855,7 +857,8 @@ function startTraccar() {
 
 function scheduleTraccar() {
   clearTimeout(live.timer);
-  let wait = live.wsOk ? TRACCAR_POLL_WS_MS : TRACCAR_POLL_MS;
+  const cfg = traccarConfig();
+  let wait = live.wsOk ? TRACCAR_POLL_WS_MS : (cfg && cfg.proxy ? 30000 : TRACCAR_POLL_MS);   // relais : 30 s pour rester sous le quota Google
   if (live.fails > 0) wait = Math.min(120000, TRACCAR_POLL_MS * Math.pow(2, live.fails - 1));
   live.timer = setTimeout(() => { if (document.hidden) scheduleTraccar(); else refreshTraccar(); }, wait);
 }
@@ -914,7 +917,7 @@ function handleTraccarError(e) {
     stopTraccarSocket();
     setLiveBadge('off', 'Accès refusé');
     showLiveOverlay('bad', 'ti-key-off', 'Token Traccar refusé',
-      TRACCAR_PROXY ? 'Le relais n’est pas autorisé par Traccar : vérifiez le token enregistré dans le relais.'
+      cfg.proxy ? 'Le relais n’est pas autorisé par Traccar : vérifiez le token collé en haut du script du relais.'
                     : 'Le token a peut-être expiré ou été régénéré. Créez-en un nouveau dans votre compte Traccar.',
       settingsBtn + openBtn);
     return;
@@ -934,7 +937,7 @@ function handleTraccarError(e) {
   setLiveBadge('off', 'Hors ligne');
   showLiveOverlay('bad', 'ti-plug-connected-x', 'Traccar ne répond pas à cette page',
     e.kind === 'network'
-      ? 'Le serveur est injoignable ou refuse les appels venant du dashboard (CORS). La carte réessaie toute seule ; en attendant, les positions restent visibles dans Traccar.'
+      ? (cfg.proxy ? 'Le relais Google ne répond pas. Vérifiez son adresse dans Paramètres. La carte réessaie toute seule.' : 'Traccar refuse les appels venant directement du dashboard. Solution : créer le relais Google et coller son adresse dans Paramètres.')
       : 'Traccar a renvoyé une erreur (' + esc(e.message) + '). Nouvel essai automatique.',
     openBtn + settingsBtn);
 }
@@ -1037,7 +1040,8 @@ function updateLiveFoot() {
   let mv = 0, stop = 0, off = 0;
   ids.forEach(id => { const s = vehState(live.positions[id], live.devices[id]); if (s.offline) off++; else if (s.moving) mv++; else stop++; });
   const t = live.lastOk ? live.lastOk.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-  const mode = live.wsOk ? 'flux en direct' : 'actualisé toutes les ' + Math.round(TRACCAR_POLL_MS / 1000) + ' s';
+  const pc = traccarConfig();
+  const mode = live.wsOk ? 'flux en direct' : 'actualisé toutes les ' + (pc && pc.proxy ? 30 : Math.round(TRACCAR_POLL_MS / 1000)) + ' s';
   lq('#live-foot').innerHTML = ids.length
     ? '<span><b class="num">' + mv + '</b> en route</span><span><b class="num">' + stop + '</b> à l’arrêt</span>' +
       (off ? '<span><b class="num">' + off + '</b> hors ligne</span>' : '') +
@@ -1061,31 +1065,35 @@ function showLiveOverlay(tone, icon, title, text, actions, kind) {
 }
 function hideLiveOverlay() { if (!live.tile) return; live.overlay = ''; lq('#live-overlay').hidden = true; }
 
-/* -- Réglages : adresse + token, gardés dans ce navigateur uniquement (jamais écrits dans le fichier) -- */
+/* -- Réglages : adresse du relais (ou adresse Traccar + token), gardés dans ce navigateur uniquement -- */
 function showLiveSetup() {
   if (TRACCAR_PROXY || !live.tile) return;
   const c = traccarConfig();
   showLiveOverlay('', '', 'Connecter Traccar',
-    'Token à créer dans Traccar (Compte › Token). Il reste enregistré dans ce navigateur uniquement.' +
+    'Collez l’adresse du relais Google (elle finit par /exec). Rien n’est écrit dans le fichier.' +
     '<form class="live-form" id="live-form" autocomplete="off">' +
-      '<label for="live-url">Adresse de Traccar</label>' +
-      '<input id="live-url" type="url" required value="' + esc(c ? c.url : TRACCAR_DEFAULT_URL) + '" placeholder="https://server.traccar.org">' +
-      '<label for="live-token">Token</label>' +
-      '<input id="live-token" type="password" required ' + (c ? 'placeholder="Token enregistré, laisser vide pour le garder"' : 'placeholder="Collez le token ici"') + '>' +
-      '<div class="live-hint">Adresse de l’interface web, pas celle en :5055 des traceurs.</div>' +
+      '<label for="live-url">Adresse du relais</label>' +
+      '<input id="live-url" type="url" required value="' + esc(c ? (c.relay ? c.proxy : c.url) : '') + '" placeholder="https://script.google.com/macros/s/…/exec">' +
+      '<label for="live-token">Token Traccar (seulement sans relais)</label>' +
+      '<input id="live-token" type="password" placeholder="' + (c && c.token ? 'Token enregistré, laisser vide pour le garder' : 'Inutile avec le relais') + '">' +
       '<div class="live-box-actions">' +
         '<button type="submit" class="live-btn primary"><i class="ti ti-plug-connected"></i> Connecter</button>' +
-        (c ? '<button type="button" class="live-btn" id="live-cancel">Annuler</button><button type="button" class="live-btn" id="live-forget">Oublier le token</button>' : '') +
+        (c ? '<button type="button" class="live-btn" id="live-cancel">Annuler</button><button type="button" class="live-btn" id="live-forget">Effacer</button>' : '') +
       '</div></form>', '', 'setup');
   const tokenInput = lq('#live-token');
-  if (c) tokenInput.removeAttribute('required');
   lq('#live-form').addEventListener('submit', ev => {
     ev.preventDefault();
-    let url = lq('#live-url').value.trim().replace(/\/+$/, '').replace(/\/api$/i, '');
-    if (/:5055$/.test(url)) url = url.replace(/:5055$/, '');   // port des traceurs, pas de l'API
-    const token = tokenInput.value.trim() || (c && c.token);
-    if (!url || !token) return;
-    try { localStorage.setItem(TRACCAR_STORE, JSON.stringify({ url, token })); } catch (e) {}
+    let url = lq('#live-url').value.trim();
+    let saved;
+    if (isRelayUrl(url)) saved = { url };
+    else {
+      url = url.replace(/\/+$/, '').replace(/\/api$/i, '').replace(/:5055$/, '');   // :5055 = port des traceurs, pas de l'API
+      const token = tokenInput.value.trim() || (c && c.token);
+      if (!url) return;
+      if (!token) { tokenInput.value = ''; tokenInput.placeholder = 'Token obligatoire sans relais'; tokenInput.focus(); return; }
+      saved = { url, token };
+    }
+    try { localStorage.setItem(TRACCAR_STORE, JSON.stringify(saved)); } catch (e) {}
     live.fitted = false; live.fails = 0;
     hideLiveOverlay(); setLiveBadge('', 'Connexion…');
     clearTimeout(live.timer);
