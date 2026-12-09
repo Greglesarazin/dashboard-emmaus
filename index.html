@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
 <style>
 :root {
   --navy: #13285F;
@@ -204,6 +206,58 @@ body {
 .cbar.cur .cbar-t > span { background: var(--navy-2); }
 .cbar-v { text-align: right; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .cbar.ref .cbar-v { color: var(--muted); font-weight: 600; }
+
+/* ---------- Carte Traccar temps réel ---------- */
+.live-tile { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.live-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 16px; }
+.live-head .eyebrow { margin: 0; }
+.live-badge { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--track); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: 0 0 7px; }
+.live-badge.on { color: var(--good); background: var(--good-bg); }
+.live-badge.on .live-dot { background: var(--good); animation: live-pulse 2s ease-out infinite; }
+.live-badge.warn { color: var(--warn); background: var(--warn-bg); }
+.live-badge.warn .live-dot { background: var(--warn); }
+.live-badge.off { color: var(--bad); background: var(--bad-bg); }
+.live-badge.off .live-dot { background: var(--bad); }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(21,128,61,.45); } 70% { box-shadow: 0 0 0 6px rgba(21,128,61,0); } 100% { box-shadow: 0 0 0 0 rgba(21,128,61,0); } }
+.live-icon-btn { width: 28px; height: 28px; flex: 0 0 28px; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 8px; display: grid; place-items: center; cursor: pointer; font-size: 15px; }
+.live-icon-btn:hover { color: var(--navy); border-color: var(--ref); }
+.live-map { position: relative; height: 300px; border-top: 1px solid var(--line); background: var(--track); }
+.live-map-canvas { position: absolute; inset: 0; }
+.live-overlay { position: absolute; inset: 0; z-index: 3; display: flex; align-items: safe center; justify-content: center; overflow-y: auto; padding: 16px 18px; background: rgba(240,242,248,.9); backdrop-filter: blur(2px); }
+.live-overlay[hidden] { display: none; }
+.live-box { max-width: 340px; width: 100%; text-align: center; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.live-box-ic { width: 38px; height: 38px; margin: 0 auto 8px; border-radius: 10px; background: var(--navy-2); color: var(--yellow); display: grid; place-items: center; font-size: 20px; }
+.live-box-ic:empty { display: none; }
+.live-box-ic.bad { background: var(--bad-bg); color: var(--bad); }
+.live-box-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+.live-box-actions { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.live-btn { font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--navy); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+.live-btn.primary { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
+.live-btn.primary:hover { background: var(--blue); }
+.live-form { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-top: 10px; }
+.live-form label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.live-form input { width: 100%; font-family: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+.live-form input:focus { outline: 2px solid var(--blue-3); outline-offset: -1px; }
+.live-hint { font-size: 11px; color: var(--muted); }
+.live-foot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 9px 16px 11px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.live-foot b { color: var(--ink); font-weight: 700; }
+.live-foot .sep { margin-left: auto; }
+.veh-mk { position: relative; width: 30px; height: 30px; cursor: pointer; }
+.veh-pin { width: 30px; height: 30px; border-radius: 50%; background: var(--navy-2); color: var(--yellow); display: grid; place-items: center; font-size: 16px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(19,40,95,.35); }
+.veh-mk.moving .veh-pin { box-shadow: 0 0 0 3px var(--yellow), 0 2px 6px rgba(19,40,95,.35); }
+.veh-mk.offline .veh-pin { background: #64748B; color: #fff; }
+.veh-label { position: absolute; left: 34px; top: 5px; background: #fff; color: var(--navy); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; box-shadow: 0 1px 4px rgba(15,23,42,.18); white-space: nowrap; pointer-events: none; }
+.veh-mk.offline .veh-label { color: var(--muted); }
+.live-pop { font-family: 'Inter', sans-serif; font-size: 12px; color: var(--ink-2); min-width: 170px; }
+.live-pop b { display: block; font-size: 13px; color: var(--navy); margin-bottom: 4px; }
+.live-pop div { margin-top: 2px; }
+.live-pop .st { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 7px; margin-bottom: 4px; }
+.live-pop .st.on { background: var(--good-bg); color: var(--good); }
+.live-pop .st.mv { background: var(--yellow-soft); color: var(--yellow-ink); }
+.live-pop .st.off { background: var(--track); color: var(--muted); }
+.maplibregl-popup-content { border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(19,40,95,.18); }
+@media (max-width: 640px) { .live-map { height: 280px; } }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
@@ -656,13 +710,6 @@ async function loadFlotte() {
       });
     });
 
-    // Véhicule le plus utilisé = plus de km cumulés depuis le début des relevés
-    const kmFlotteTotal = vehiculeLabels.reduce((a, v) => a + kmTotal[v], 0);
-    const topVehicule = vehiculeLabels.reduce((a,b) => kmTotal[a] >= kmTotal[b] ? a : b, vehiculeLabels[0] || '');
-    const topVehiculeKm = Math.round(kmTotal[topVehicule] || 0);
-    const topV = splitVeh(topVehicule);
-    const topVPct = pctOf(topVehiculeKm, Math.round(kmFlotteTotal));
-
     /* -- Rendu -- */
     const buildPhotoLinks = photoStr => {
       if (!photoStr) return '';
@@ -707,12 +754,7 @@ async function loadFlotte() {
 
     document.getElementById('flotte-content').innerHTML =
       '<div class="fleet-top">' +
-        '<div class="tile"><div class="eyebrow">Véhicule le plus utilisé</div>' +
-          '<div class="veh-name">' + esc(topV.name) + '</div>' + (topV.plate ? '<span class="plate">' + esc(topV.plate) + '</span>' : '') +
-          '<div class="veh-share"><span>Part du kilométrage flotte</span><b class="num">' + topVPct + ' %</b></div>' +
-          '<div class="meter"><span style="width:' + topVPct + '%"></span></div>' +
-          '<div class="foot-note num" style="margin-top:8px">' + fmt(topVehiculeKm) + ' km sur ' + fmt(Math.round(kmFlotteTotal)) + ' km depuis le début</div>' +
-        '</div>' +
+        '<div id="live-slot"></div>' +
         statusHTML +
       '</div>' +
       '<div style="overflow-x:auto"><table class="km-table">' +
@@ -724,11 +766,341 @@ async function loadFlotte() {
 
     document.getElementById('flotte-loading').style.display = 'none';
     document.getElementById('flotte-content').style.display = 'block';
+    mountLiveTile(document.getElementById('live-slot'));
 
   } catch(e) {
     document.getElementById('flotte-loading').style.display = 'none';
     document.getElementById('flotte-error').textContent = 'Erreur : ' + e.message;
     document.getElementById('flotte-error').style.display = 'block';
+  }
+}
+
+/* ---------- Carte Traccar temps réel ---------- */
+// Adresse de l'interface web Traccar (celle qu'on ouvre dans le navigateur).
+// Ce n'est PAS l'adresse :5055 des traceurs : ce port reçoit les positions (protocole OsmAnd), il ne sert pas l'API.
+const TRACCAR_DEFAULT_URL = 'https://server.traccar.org';
+// Relais facultatif (Google Apps Script, voir traccar-carte/relais-traccar.md). S'il est renseigné,
+// le dashboard passe par lui : plus de problème de CORS et le token Traccar ne quitte pas le relais.
+const TRACCAR_PROXY = '';
+const TRACCAR_POLL_MS = 15000;           // rafraîchissement sans WebSocket
+const TRACCAR_POLL_WS_MS = 60000;        // filet de sécurité quand le WebSocket est ouvert
+const TRACCAR_STALE_MIN = 10;            // position plus vieille = véhicule affiché « hors ligne »
+const TRACCAR_STORE = 'traccar-config-v1';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const KNOTS_TO_KMH = 1.852;
+
+const live = { tile: null, map: null, markers: {}, devices: {}, positions: {}, timer: null, ws: null, wsOk: false,
+               started: false, fitted: false, lastOk: null, fails: 0, overlay: '' };
+const lq = sel => live.tile.querySelector(sel);
+
+function traccarConfig() {
+  if (TRACCAR_PROXY) return { proxy: TRACCAR_PROXY, url: TRACCAR_DEFAULT_URL };
+  try {
+    const c = JSON.parse(localStorage.getItem(TRACCAR_STORE) || 'null');
+    if (c && c.url && c.token) return c;
+  } catch (e) { /* stockage indisponible */ }
+  return null;
+}
+
+function mountLiveTile(slot) {
+  if (!slot) return;
+  if (!live.tile) {
+    const el = document.createElement('div');
+    el.className = 'tile live-tile';
+    el.innerHTML =
+      '<div class="live-head"><div class="eyebrow">Véhicules en temps réel</div>' +
+        '<span class="live-badge" id="live-badge"><span class="live-dot"></span><span id="live-status">Connexion…</span></span>' +
+        (TRACCAR_PROXY ? '' : '<button type="button" class="live-icon-btn" id="live-settings" title="Paramètres Traccar" aria-label="Paramètres Traccar"><i class="ti ti-settings"></i></button>') +
+      '</div>' +
+      '<div class="live-map"><div class="live-map-canvas" id="live-map"></div><div class="live-overlay" id="live-overlay" hidden></div></div>' +
+      '<div class="live-foot" id="live-foot"><span>En attente des positions…</span></div>';
+    live.tile = el;
+    if (!TRACCAR_PROXY) lq('#live-settings').addEventListener('click', () => showLiveSetup());
+  }
+  slot.replaceWith(live.tile);
+  if (!live.map) initLiveMap(); else live.map.resize();
+  if (!live.started) startTraccar(); else refreshTraccar();
+}
+
+function initLiveMap() {
+  if (typeof maplibregl === 'undefined') {
+    showLiveOverlay('bad', 'ti-map-off', 'Carte indisponible',
+      'La bibliothèque cartographique n’a pas pu être chargée (connexion internet ?).',
+      '<button type="button" class="live-btn" onclick="location.reload()"><i class="ti ti-refresh"></i> Recharger</button>');
+    return;
+  }
+  live.map = new maplibregl.Map({
+    container: lq('#live-map'),
+    style: MAP_STYLE,
+    center: [2.4, 46.6], zoom: 4.6,
+    attributionControl: { compact: true },
+    cooperativeGestures: true,
+    locale: {
+      'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer sur la carte',
+      'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer sur la carte',
+      'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
+      'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer'
+    }
+  });
+  live.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+}
+
+function startTraccar() {
+  live.started = true;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && traccarConfig()) refreshTraccar(); });
+  if (!traccarConfig()) { setLiveBadge('', 'Non connecté'); showLiveSetup(); return; }
+  refreshTraccar();
+  openTraccarSocket();
+}
+
+function scheduleTraccar() {
+  clearTimeout(live.timer);
+  let wait = live.wsOk ? TRACCAR_POLL_WS_MS : TRACCAR_POLL_MS;
+  if (live.fails > 0) wait = Math.min(120000, TRACCAR_POLL_MS * Math.pow(2, live.fails - 1));
+  live.timer = setTimeout(() => { if (document.hidden) scheduleTraccar(); else refreshTraccar(); }, wait);
+}
+
+function traccarError(kind, message) { const e = new Error(message || kind); e.kind = kind; return e; }
+
+async function traccarGet(path) {
+  const cfg = traccarConfig();
+  if (!cfg) throw traccarError('config');
+  let url, opts = { headers: { Accept: 'application/json' }, cache: 'no-store' };
+  if (cfg.proxy) {
+    // Requête « simple » (pas d'en-tête personnalisé) : Apps Script ne gère pas les pré-requêtes CORS.
+    url = cfg.proxy + (cfg.proxy.includes('?') ? '&' : '?') + 'path=' + encodeURIComponent(path);
+    opts = {};
+  } else {
+    if (location.protocol === 'https:' && /^http:/i.test(cfg.url)) throw traccarError('mixed');
+    url = cfg.url.replace(/\/+$/, '') + '/api/' + path;
+    opts.headers.Authorization = 'Bearer ' + cfg.token;
+  }
+  let res;
+  try { res = await fetch(url, opts); }
+  catch (e) { throw traccarError('network'); }   // CORS refusé ou serveur injoignable : le navigateur ne fait pas la différence
+  if (res.status === 401 || res.status === 403) throw traccarError('auth');
+  if (!res.ok) throw traccarError('http', 'HTTP ' + res.status);
+  let data;
+  try { data = await res.json(); } catch (e) { throw traccarError('http', 'Réponse illisible'); }
+  if (data && !Array.isArray(data) && data.error) throw traccarError(data.error === 'auth' ? 'auth' : 'http', data.error);
+  return data;
+}
+
+async function refreshTraccar() {
+  if (!traccarConfig()) return;
+  try {
+    const [devices, positions] = await Promise.all([traccarGet('devices'), traccarGet('positions')]);
+    live.devices = {};
+    devices.forEach(d => { live.devices[d.id] = d; });
+    live.positions = {};
+    positions.forEach(p => { if (live.devices[p.deviceId]) live.positions[p.deviceId] = p; });
+    live.fails = 0;
+    live.lastOk = new Date();
+    if (live.overlay !== 'setup') hideLiveOverlay();
+    renderLive();
+  } catch (e) {
+    live.fails++;
+    handleTraccarError(e);
+  }
+  scheduleTraccar();
+}
+
+function handleTraccarError(e) {
+  const cfg = traccarConfig() || {};
+  const hasData = Object.keys(live.positions).length > 0;
+  const settingsBtn = TRACCAR_PROXY ? '' : '<button type="button" class="live-btn" onclick="showLiveSetup()"><i class="ti ti-settings"></i> Paramètres</button>';
+  const openBtn = cfg.url ? '<a class="live-btn" href="' + esc(cfg.url) + '" target="_blank" rel="noopener"><i class="ti ti-external-link"></i> Ouvrir Traccar</a>' : '';
+  if (e.kind === 'auth') {
+    stopTraccarSocket();
+    setLiveBadge('off', 'Accès refusé');
+    showLiveOverlay('bad', 'ti-key-off', 'Token Traccar refusé',
+      TRACCAR_PROXY ? 'Le relais n’est pas autorisé par Traccar : vérifiez le token enregistré dans le relais.'
+                    : 'Le token a peut-être expiré ou été régénéré. Créez-en un nouveau dans votre compte Traccar.',
+      settingsBtn + openBtn);
+    return;
+  }
+  if (e.kind === 'mixed') {
+    setLiveBadge('off', 'Adresse refusée');
+    showLiveOverlay('bad', 'ti-lock-off', 'Adresse non sécurisée',
+      'Ce dashboard est servi en https : le navigateur bloque une adresse Traccar en http. Utilisez l’adresse https de Traccar.', settingsBtn);
+    return;
+  }
+  // Réseau / CORS / erreur serveur : si on a déjà des positions, on garde la carte et on le signale discrètement.
+  if (hasData) {
+    setLiveBadge('warn', 'Hors ligne');
+    updateLiveFoot();
+    return;
+  }
+  setLiveBadge('off', 'Hors ligne');
+  showLiveOverlay('bad', 'ti-plug-connected-x', 'Traccar ne répond pas à cette page',
+    e.kind === 'network'
+      ? 'Le serveur est injoignable ou refuse les appels venant du dashboard (CORS). La carte réessaie toute seule ; en attendant, les positions restent visibles dans Traccar.'
+      : 'Traccar a renvoyé une erreur (' + esc(e.message) + '). Nouvel essai automatique.',
+    openBtn + settingsBtn);
+}
+
+/* -- WebSocket : vrai temps réel quand le serveur l'autorise, sinon on reste sur le rafraîchissement périodique -- */
+async function openTraccarSocket() {
+  const cfg = traccarConfig();
+  if (!cfg || cfg.proxy || typeof WebSocket === 'undefined') return;
+  stopTraccarSocket();
+  try {
+    // Le socket s'authentifie par cookie de session : on l'ouvre avec le token (GET /api/session?token=…).
+    const base = cfg.url.replace(/\/+$/, '');
+    const r = await fetch(base + '/api/session?token=' + encodeURIComponent(cfg.token), { credentials: 'include', cache: 'no-store' });
+    if (!r.ok) return;
+    const ws = new WebSocket(base.replace(/^http/i, 'ws') + '/api/socket');
+    live.ws = ws;
+    ws.onopen = () => { live.wsOk = true; setLiveBadge('on', 'En direct'); updateLiveFoot(); scheduleTraccar(); };
+    ws.onmessage = ev => {
+      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      (msg.devices || []).forEach(d => { live.devices[d.id] = d; });
+      (msg.positions || []).forEach(p => { if (live.devices[p.deviceId]) live.positions[p.deviceId] = p; });
+      if (msg.devices || msg.positions) { live.lastOk = new Date(); live.fails = 0; hideLiveOverlay(); renderLive(); }
+    };
+    ws.onclose = () => {
+      const was = live.wsOk; live.wsOk = false;
+      if (live.ws === ws) live.ws = null;
+      if (was) { updateLiveFoot(); scheduleTraccar(); setTimeout(openTraccarSocket, 30000); }
+    };
+  } catch (e) { /* CORS avec cookies refusé : on reste en rafraîchissement périodique */ }
+}
+function stopTraccarSocket() {
+  if (live.ws) { const ws = live.ws; live.ws = null; live.wsOk = false; ws.onclose = null; try { ws.close(); } catch (e) {} }
+}
+
+/* -- Rendu -- */
+function vehState(p, d) {
+  const ageMin = (Date.now() - new Date(p.fixTime || p.deviceTime || p.serverTime).getTime()) / 60000;
+  const offline = (d && d.status === 'offline') || ageMin > TRACCAR_STALE_MIN;
+  const kmh = Math.round((p.speed || 0) * KNOTS_TO_KMH);
+  const moving = !offline && ((p.attributes && p.attributes.motion) || kmh >= 3);
+  return { offline, moving, kmh, ageMin };
+}
+function agoFr(min) {
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return 'il y a ' + Math.round(min) + ' min';
+  if (min < 1440) return 'il y a ' + Math.round(min / 60) + ' h';
+  return 'il y a ' + Math.round(min / 1440) + ' j';
+}
+
+function renderLive() {
+  if (!live.map) { updateLiveFoot(); return; }
+  const ids = Object.keys(live.positions);
+  Object.keys(live.markers).forEach(id => { if (!live.positions[id]) { live.markers[id].remove(); delete live.markers[id]; } });
+  ids.forEach(id => {
+    const p = live.positions[id], d = live.devices[id] || {};
+    const s = vehState(p, d);
+    const name = d.name || ('Appareil ' + id);
+    let m = live.markers[id];
+    if (!m) {
+      const el = document.createElement('div');
+      el.innerHTML = '<div class="veh-pin"><i class="ti ti-truck"></i></div><div class="veh-label"></div>';
+      m = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setPopup(new maplibregl.Popup({ offset: 18, closeButton: false, maxWidth: '260px' }))
+        .setLngLat([p.longitude, p.latitude]).addTo(live.map);
+      live.markers[id] = m;
+    }
+    const el = m.getElement();
+    el.className = 'veh-mk' + (s.offline ? ' offline' : s.moving ? ' moving' : '');
+    el.setAttribute('title', name);
+    el.querySelector('.veh-label').textContent = name;
+    m.setLngLat([p.longitude, p.latitude]);
+    const st = s.offline ? '<span class="st off">Hors ligne</span>' : s.moving ? '<span class="st mv">En route</span>' : '<span class="st on">À l’arrêt</span>';
+    m.getPopup().setHTML('<div class="live-pop"><b>' + esc(name) + '</b>' + st +
+      (s.moving ? '<div>Vitesse : <strong class="num">' + fmt(s.kmh) + ' km/h</strong></div>' : '') +
+      (p.address ? '<div>' + esc(p.address) + '</div>' : '') +
+      '<div>Position ' + agoFr(s.ageMin) + '</div></div>');
+  });
+  if (!ids.length) {
+    const n = Object.keys(live.devices).length;
+    showLiveOverlay('', 'ti-map-pin-off', n ? 'Aucune position reçue' : 'Aucun véhicule',
+      n ? n + ' appareil' + (n > 1 ? 's' : '') + ' dans Traccar, mais aucun n’a encore envoyé de position.'
+        : 'Ce compte Traccar n’a encore aucun appareil.', '');
+  } else if (live.overlay === 'empty') hideLiveOverlay();
+  if (!live.fitted && ids.length) {
+    live.fitted = true;
+    const pts = ids.map(id => [live.positions[id].longitude, live.positions[id].latitude]);
+    if (pts.length === 1) live.map.jumpTo({ center: pts[0], zoom: 13 });
+    else {
+      const b = pts.reduce((bb, pt) => bb.extend(pt), new maplibregl.LngLatBounds(pts[0], pts[0]));
+      live.map.fitBounds(b, { padding: 50, maxZoom: 14, duration: 0 });
+    }
+  }
+  setLiveBadge('on', live.wsOk ? 'En direct' : 'Connecté');
+  updateLiveFoot();
+}
+
+function updateLiveFoot() {
+  if (!live.tile) return;
+  const ids = Object.keys(live.positions);
+  let mv = 0, stop = 0, off = 0;
+  ids.forEach(id => { const s = vehState(live.positions[id], live.devices[id]); if (s.offline) off++; else if (s.moving) mv++; else stop++; });
+  const t = live.lastOk ? live.lastOk.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const mode = live.wsOk ? 'flux en direct' : 'actualisé toutes les ' + Math.round(TRACCAR_POLL_MS / 1000) + ' s';
+  lq('#live-foot').innerHTML = ids.length
+    ? '<span><b class="num">' + mv + '</b> en route</span><span><b class="num">' + stop + '</b> à l’arrêt</span>' +
+      (off ? '<span><b class="num">' + off + '</b> hors ligne</span>' : '') +
+      '<span class="sep num">' + (live.fails ? 'Dernières positions à ' + t : 'Mis à jour à ' + t + ' · ' + mode) + '</span>'
+    : '<span>' + (live.lastOk ? 'Mis à jour à ' + t : 'En attente des positions…') + '</span>';
+}
+
+function setLiveBadge(cls, text) {
+  if (!live.tile) return;
+  lq('#live-badge').className = 'live-badge' + (cls ? ' ' + cls : '');
+  lq('#live-status').textContent = text;
+}
+function showLiveOverlay(tone, icon, title, text, actions, kind) {
+  if (live.overlay === 'setup' && kind !== 'setup') return;   // ne pas écraser le formulaire en cours de saisie
+  live.overlay = kind || (icon === 'ti-map-pin-off' ? 'empty' : 'error');
+  const o = lq('#live-overlay');
+  o.innerHTML = '<div class="live-box"><div class="live-box-ic ' + tone + '">' + (icon ? '<i class="ti ' + icon + '"></i>' : '') + '</div>' +
+    '<div class="live-box-title">' + esc(title) + '</div><div>' + text + '</div>' +
+    (actions ? '<div class="live-box-actions">' + actions + '</div>' : '') + '</div>';
+  o.hidden = false;
+}
+function hideLiveOverlay() { if (!live.tile) return; live.overlay = ''; lq('#live-overlay').hidden = true; }
+
+/* -- Réglages : adresse + token, gardés dans ce navigateur uniquement (jamais écrits dans le fichier) -- */
+function showLiveSetup() {
+  if (TRACCAR_PROXY || !live.tile) return;
+  const c = traccarConfig();
+  showLiveOverlay('', '', 'Connecter Traccar',
+    'Token à créer dans Traccar (Compte › Token). Il reste enregistré dans ce navigateur uniquement.' +
+    '<form class="live-form" id="live-form" autocomplete="off">' +
+      '<label for="live-url">Adresse de Traccar</label>' +
+      '<input id="live-url" type="url" required value="' + esc(c ? c.url : TRACCAR_DEFAULT_URL) + '" placeholder="https://server.traccar.org">' +
+      '<label for="live-token">Token</label>' +
+      '<input id="live-token" type="password" required ' + (c ? 'placeholder="Token enregistré, laisser vide pour le garder"' : 'placeholder="Collez le token ici"') + '>' +
+      '<div class="live-hint">Adresse de l’interface web, pas celle en :5055 des traceurs.</div>' +
+      '<div class="live-box-actions">' +
+        '<button type="submit" class="live-btn primary"><i class="ti ti-plug-connected"></i> Connecter</button>' +
+        (c ? '<button type="button" class="live-btn" id="live-cancel">Annuler</button><button type="button" class="live-btn" id="live-forget">Oublier le token</button>' : '') +
+      '</div></form>', '', 'setup');
+  const tokenInput = lq('#live-token');
+  if (c) tokenInput.removeAttribute('required');
+  lq('#live-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    let url = lq('#live-url').value.trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+    if (/:5055$/.test(url)) url = url.replace(/:5055$/, '');   // port des traceurs, pas de l'API
+    const token = tokenInput.value.trim() || (c && c.token);
+    if (!url || !token) return;
+    try { localStorage.setItem(TRACCAR_STORE, JSON.stringify({ url, token })); } catch (e) {}
+    live.fitted = false; live.fails = 0;
+    hideLiveOverlay(); setLiveBadge('', 'Connexion…');
+    clearTimeout(live.timer);
+    refreshTraccar();
+    openTraccarSocket();
+  });
+  if (c) {
+    lq('#live-cancel').addEventListener('click', () => { hideLiveOverlay(); refreshTraccar(); });
+    lq('#live-forget').addEventListener('click', () => {
+      try { localStorage.removeItem(TRACCAR_STORE); } catch (e) {}
+      stopTraccarSocket(); clearTimeout(live.timer);
+      Object.values(live.markers).forEach(m => m.remove());
+      live.markers = {}; live.positions = {}; live.devices = {}; live.lastOk = null;
+      setLiveBadge('', 'Non connecté'); updateLiveFoot(); showLiveSetup();
+    });
   }
 }
 
@@ -751,42 +1123,30 @@ async function loadTIG() {
   document.getElementById('tig-content').style.display = 'none';
   document.getElementById('tig-error').style.display = 'none';
   try {
-    // L'onglet visible dans le fichier Google Sheets s'appelle « TIG ».
-    // On lit plusieurs lignes afin que le dashboard continue de fonctionner
-    // même si les blocs de totaux sont déplacés de quelques lignes.
-    const rows = await fetchSheet(SHEET_TIG, "'TIG'!I1:M20");
-
-    const toNumber = value => {
-      if (typeof value === 'number') return value;
-      const cleaned = String(value ?? '')
-        .replace(/\s/g, '')
-        .replace(',', '.')
-        .replace(/[^0-9.-]/g, '');
-      return Number.parseFloat(cleaned) || 0;
-    };
+    // Les totaux J2/M2 de l'onglet « TIG » additionnent toutes les lignes dont la
+    // date d'entrée tombe dans l'année, y compris les TIG pas encore commencés.
+    // On recalcule donc ici à partir des lignes (B = date d'entrée, F = heures,
+    // G = commentaires) en ne gardant que les TIG déjà commencés.
+    const EXCLURE_ANNULES = false; // true pour retirer aussi les TIG « Annulé… »
+    const rows = await fetchSheetRaw(SHEET_TIG, "'TIG'!A3:G1001");
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
 
     let h2025 = 0;
     let h2026 = 0;
 
     rows.forEach(row => {
-      row.forEach((cell, index) => {
-        const label = String(cell ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
-        if (label.includes('total heures') && label.includes('2025')) h2025 = toNumber(row[index + 1]);
-        if (label.includes('total heures') && label.includes('2026')) h2026 = toNumber(row[index + 1]);
-      });
+      const debut = parseVolunteerDate(row[1]);
+      if (!debut || debut > today) return;
+      if (EXCLURE_ANNULES && /annul/i.test(String(row[6] ?? ''))) return;
+      const heures = parseHourValue(row[5]);
+      const annee = debut.getFullYear();
+      if (annee === 2025) h2025 += heures;
+      if (annee === 2026) h2026 += heures;
     });
 
-    // Secours adapté à la disposition actuelle : I=libellé 2025, J=valeur,
-    // L=libellé 2026 et M=valeur.
-    if (!h2025 || !h2026) {
-      for (const row of rows) {
-        if (!h2025 && toNumber(row[1]) > 0) h2025 = toNumber(row[1]);
-        if (!h2026 && toNumber(row[4]) > 0) h2026 = toNumber(row[4]);
-      }
-    }
-
     if (!h2025 && !h2026) {
-      throw new Error("Totaux 2025 et 2026 introuvables dans l'onglet TIG (colonnes I à M).");
+      throw new Error("Aucune heure trouvée dans l'onglet TIG (colonnes B et F).");
     }
 
     etpHours.tig = h2026;
